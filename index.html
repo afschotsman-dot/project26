@@ -20,5 +20,28 @@ function prefill(){let x=lastExercise($('ex').value);$('previous').innerHTML=pre
 let restInterval;function stopRest(){clearInterval(restInterval);if($('clock'))$('clock').textContent='00:00'}function rest(sec){clearInterval(restInterval);let end=Date.now()+sec*1000;let tick=()=>{let n=Math.max(0,Math.ceil((end-Date.now())/1000));if($('clock'))$('clock').textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');if(!n){clearInterval(restInterval);if(navigator.vibrate)navigator.vibrate(250)}};tick();restInterval=setInterval(tick,250)}
 function nextSession(){let day=new Date().getDay(),early=week()<=2;return ({1:'Vandaag: benen & billen',2:early?'Vandaag: rustige cardio':'Vandaag: bovenlichaam',3:'Vandaag: herstel of wandelen',4:early?'Vandaag: bovenlichaam':'Vandaag: full body',5:'Vandaag: herstel',6:'Vandaag: optionele cardio',0:'Vandaag: rust'})[day]}
 function analysisView(){let names=[...new Set(d.work.flatMap(w=>w.items.filter(i=>i.type==='Kracht').map(i=>i.name)))];let start=new Date();start.setDate(start.getDate()-((start.getDay()+6)%7));let since=start.toLocaleDateString('sv-SE');let current=d.work.filter(w=>w.date>=since&&w.date<=today());return `<section><small>DEZE WEEK</small><div class="grid"><div><small>Krachttrainingen</small><span class="metric">${current.filter(w=>w.items.some(i=>i.type==='Kracht')).length}</span></div><div><small>Cardio minuten</small><span class="metric">${current.flatMap(w=>w.items).filter(i=>i.type==='Cardio').reduce((a,i)=>a+(Number(i.duration)||0),0)}</span></div></div><p>Herstel en techniek gaan voor op records.</p></section><section><h2>Krachtontwikkeling</h2>${names.map(n=>{let a=d.work.slice().sort((a,b)=>a.date.localeCompare(b.date)).flatMap(w=>w.items.filter(i=>i.name===n&&Number.isFinite(i.kg)).map(i=>({...i,date:w.date})));let max=Math.max(1,...a.map(i=>i.kg));return `<div class="card"><b>${esc(n)}</b><p>Hoogste geregistreerde belasting: ${a.length?Math.max(...a.map(i=>i.kg))+' kg':'–'}</p>${a.slice(-8).map(i=>`<small>${esc(i.date)} · ${i.kg} kg · ${i.sets} × ${i.reps}</small><progress max="${max}" value="${i.kg}"></progress>`).join('')}</div>`}).join('')||'Nog geen krachttrainingen.'}<p class="muted">Vergelijk alleen dezelfde machine en uitvoering. Verhoog niet automatisch op basis van een record.</p></section>`}
-save();render();</script></html>
+
+async function startSession(){
+ const match=location.hash.match(/^#start=([a-f0-9]{64})$/);
+ if(!match)return;
+ try{
+ const raw=Uint8Array.from(match[1].match(/../g),v=>parseInt(v,16));
+ const secret=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+ const bytes=Uint8Array.from(atob('ujJN18jrK5zd09WDj92ls832qOMUlV/ylw/ICyKZ1FGT0ZcHzl2utrAeY0a/EnB6nCrSomkEbMhQ/pQ9K7s9N4oZnoOJORImtkP6LlyZFmA5DFC5tbK5eLMVY1In0wzVprWKwwmdzlzYDs4H4hn3Aor3YZjAUIsnKzV7zZqlBgOlBK647xUdcwQrCT7cX7GYw+6UR5L+cYLDUcZmlefnkwpS217W4lYaKqbff95bV63DQH/ZYrEREjn4Tevj4C2ijOGDrDXyjgO6Is6dPgKNuzW+Oom7B2dU3/XPIB1kh+yrSceIFlzH9aOvGhrq2Qtz0MDiPish/1PMaKndbM48e1FKe5c7gH4VgEdvfCY6e8mNiFSkp2lzE7/L66M2s3riD9lM1zDTXUAOqrFd8tyFY7FS2jat5w7TvCXKP5hUPGGEiR2Ou5yUGEsydIQ8KexPDXr1/7e8AQV89HYfsG2EC2vrmjE9P6IbSR83YReSazQuqqvjEAoZQYCxBRAbg5VLEFz4vZtpfF/jjbPEjfboayVn5BLEJXeeXoaZa9S1MhtFm0O3+3b6AG5ibH9hzUcKt5YKZCdEnT58Wfj5JGQ4qM2mjJs33oZzKJKeCzUEae+7sapLe7z+sahaqf5tTca5W0iO78s70MGVA7FydPKLZqlwt3Vp8oTM2afvGbi4LPuOQhByMCedchwNpR4T6AKrl60O1LR2Bv4gbY6vufLNggN4k6g+GeXP9UxhW0mqtujo2qJTjdU3XxQ9ua8HPs9ciL5bfc7iTuMLrv86uhFmLApniFUx358x/HqPJsxGf/3jQaru2R40/MzoEsIs1HEQDeB4RBlvz3CfulOYMvTBF1ElS2f5iWUNeZkJdME7pKEg1BeWNuKndK4afgsEspX0Cy/OshWroRoS+OU0b9SWrvpmk6+1PG0HSl7nbnMpIOooez6MH22o2Rez03qXDH95olHS/XEHzbv+B+/K2XRu9s988xcBtWoHtg0MX4HyoETZUGWLCVEeS+6u626m9F2tq/mnC/pnAJ5as9wL4pKb2o6X0pRRSJAJlE1nzsm3zsPv5qdLXlsFZGb0wtbPcCGlg/+ia6cmDumjZ4A4Rye/AxsAEUK67vKn02oQW2C2nlBvKZGvv+wD9BoAv99JOwOXkpvNQGrcDtBwHS1y4ycxjNsSL8Aa+LCgcWwB8BVh0ofVm9cUneZS6IH3f3ND2dz17FqWvJvH3RSO5mX/jBiohyTCmz1XZlUaiv/Dnlf23iwX1M3NVY7PEkfyIf3KWhN8WCNb8i8xpkkStv84wnn4N53Gt6wO63YoGHv6i/ybs6CUvsmABW6RDJk42iVl9EX1CNEHJj9Xo/IjYkKovd+fGaB/59XB4tpfPeF/0YdKiFg0j9QiUNQd272gSKZsmLGKw8rzy/m33LKYc+E2e0Rr859IsfYoF5Vy/z1niXrwilpLFL0Op5uBASJr7XBtT5iw/RMe8VF4ZPE6J5djuy3wbqCV/mi/F8k+pFfnWe5RLEdLzqmIXACN1FyA0PwtS5eKsqisg8GohcaEdjJHXeHERsUyuTbCmQF9vUdjgGW1wOpbiELevZdygULCidZrO3tcboVTQdAFQO2usiV0MpzgWtqDPt4iR1u/XALqfQzAReEHu2W+rHLz4fVdqY3UWpY4wcNI+PVsoOxyqk9sPhPJlfcZsJNnh2Hlw23YUIELnO1oUVDx2XMZnF0Nvs9HcP17emZMS4ZCkyKZhwrXWHeRmdlDJmCcdrDHWLkMnKMmBwMfAIoilTc='),v=>v.charCodeAt(0));
+ const data=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},secret,bytes.slice(12))));
+ const next={...d};
+ for(const group of ['work','food']){
+ next[group]=[...d[group]];
+ for(const entry of data[group]){
+ const same=next[group].some(x=>x.date===entry.date&&(group==='food'?x.meal===entry.meal&&x.note===entry.note:x.name===entry.name&&x.min===entry.min));
+ if(!same)next[group].push(entry);
+ }
+ }
+ localStorage.setItem(key,JSON.stringify(next));d=next;
+ history.replaceState(null,'',location.pathname+location.search);
+ render();
+ }catch{alert('De startgegevens konden niet worden geladen. Controleer de link en je browseropslag.')}
+}
+window.addEventListener('hashchange',startSession);
+save();render();startSession();</script></html>
 
